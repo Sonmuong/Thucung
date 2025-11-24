@@ -270,10 +270,6 @@ public class ThemNCCDialog extends JDialog {
         // 2. Sinh Mã NCC mới ngay trước khi lưu
         try {
             maNCC = nccDAO.generateNewMaNCC();
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Không thể sinh Mã NCC mới. Lỗi CSDL: " + ex.getMessage(), "Lỗi Hệ thống", JOptionPane.ERROR_MESSAGE);
-            ex.printStackTrace();
-            return;
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Lỗi khi sinh Mã NCC tự động: " + ex.getMessage(), "Lỗi Hệ thống", JOptionPane.ERROR_MESSAGE);
             ex.printStackTrace();

@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package model;
 
 public class NhaCungCap {
@@ -12,28 +8,27 @@ public class NhaCungCap {
     private int soLuongCungCap; 
     private boolean trangThai;
     
+    // ⭐ GIỮ LẠI: Chỉ dùng một trường cho thông tin Giống
     private String giongCungCap; 
-    private String tenGiong; 
+    
+    // private String tenGiong; // ⭐ ĐÃ XÓA: Trường này bị thừa, dùng giongCungCap là đủ
 
     public NhaCungCap() {
     }
 
-    // *** ĐÃ THÊM: CONSTRUCTOR ĐẦY ĐỦ THAM SỐ ***
+    // *** CONSTRUCTOR ĐẦY ĐỦ THAM SỐ (Đã bỏ tenGiong) ***
     /**
-     * Constructor đầy đủ tham số, cần thiết cho việc tạo đối tượng từ UI và DAO.
-     * Thứ tự tham số phải khớp với lời gọi trong ThemNCCDialog.
+     * Constructor đầy đủ tham số. 
+     * Lưu ý: Thêm tham số giongCungCap vào vị trí khớp với cơ sở dữ liệu.
      */
     public NhaCungCap(String maNCC, String tenNCC, int soLuongCungCap, String giongCungCap, String soDienThoai, String diaChi, boolean trangThai) {
         this.maNCC = maNCC;
         this.tenNCC = tenNCC;
-        this.soLuongCungCap = soLuongCungCap; // Lưu ý: SoLuongCungCap đứng thứ 3
-        this.giongCungCap = giongCungCap;
+        this.soLuongCungCap = soLuongCungCap; 
+        this.giongCungCap = giongCungCap; // Gán Giống
         this.soDienThoai = soDienThoai;
         this.diaChi = diaChi;
         this.trangThai = trangThai;
-        
-        // Gán luôn cho tenGiong vì chúng có cùng giá trị trong trường hợp này
-        this.tenGiong = giongCungCap;
     }
     // **********************************************
 
@@ -56,15 +51,13 @@ public class NhaCungCap {
     public boolean isTrangThai() { return trangThai; }
     public void setTrangThai(boolean trangThai) { this.trangThai = trangThai; }
 
-    // GiongCungCap
+    // ⭐ GiongCungCap (Là thông tin Giống duy nhất)
     public String getGiongCungCap() { return giongCungCap; }
     public void setGiongCungCap(String giongCungCap) { this.giongCungCap = giongCungCap; }
 
-    // TenGiong (để UI sử dụng)
-    public String getTenGiong() { return tenGiong; }
-    public void setTenGiong(String tenGiong) { this.tenGiong = tenGiong; }
+    // public String getTenGiong() { return tenGiong; } // ⭐ ĐÃ XÓA
+    // public void setTenGiong(String tenGiong) { this.tenGiong = tenGiong; } // ⭐ ĐÃ XÓA
     
-    // Bạn có thể thêm phương thức toString() để dễ dàng debug
     @Override
     public String toString() {
         return "NhaCungCap [MaNCC=" + maNCC + ", TenNCC=" + tenNCC + ", SoLuong=" + soLuongCungCap + ", Giong=" + giongCungCap + ", TrangThai=" + trangThai + "]";

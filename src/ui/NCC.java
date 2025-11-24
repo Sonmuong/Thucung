@@ -18,10 +18,6 @@ import ui.ThemNCCDialog;
 // Import UIHelpers để sử dụng các class phụ trợ (ví dụ: StatusRenderer, RoundedButton)
 import ui.UIHelpers; 
 
-// ***************************************************************
-// LƯU Ý: ĐÃ BỎ GIẢ ĐỊNH VÀ SỬ DỤNG TRỰC TIẾP UI.UIHELPERS
-// ***************************************************************
-
 public class NCC extends JPanel { // Lớp UI NCC
 
     // --- THUỘC TÍNH MÀU SẮC & CÁC HẰNG SỐ ---
@@ -71,16 +67,17 @@ public class NCC extends JPanel { // Lớp UI NCC
         // Khởi tạo và tải dữ liệu 
         SwingUtilities.invokeLater(() -> {
             try {
+                // Tải dữ liệu chính
                 loadDataToTable();
             } catch (SQLException e) {
                 JOptionPane.showMessageDialog(this,
-                            "LỖI DB: Không thể tải dữ liệu ban đầu.\nChi tiết: " + e.getMessage(),
-                            "Lỗi Kết Nối CSDL", JOptionPane.ERROR_MESSAGE);
+                                "LỖI DB: Không thể tải dữ liệu ban đầu.\nChi tiết: " + e.getMessage(),
+                                "Lỗi Kết Nối CSDL", JOptionPane.ERROR_MESSAGE);
                 e.printStackTrace();
             } catch (Exception e) {
                 JOptionPane.showMessageDialog(this,
-                            "LỖI UI: Lỗi xảy ra khi khởi tạo giao diện.\nChi tiết: " + e.getMessage(),
-                            "Lỗi Khởi Tạo", JOptionPane.ERROR_MESSAGE);
+                                "LỖI UI: Lỗi xảy ra khi khởi tạo giao diện.\nChi tiết: " + e.getMessage(),
+                                "Lỗi Khởi Tạo", JOptionPane.ERROR_MESSAGE);
                 e.printStackTrace();
             }
         });
@@ -100,7 +97,7 @@ public class NCC extends JPanel { // Lớp UI NCC
      * Mở dialog Thêm Nhà Cung Cấp mới.
      */
     private void openAddNCCDialog() {
-        // Tìm JFrame cha nếu chưa được truyền vào constructor
+        // Cập nhật JFrame cha nếu cần thiết
         if (this.parentFrame == null) {
             this.parentFrame = (JFrame) SwingUtilities.getWindowAncestor(this);
         }
@@ -133,6 +130,8 @@ public class NCC extends JPanel { // Lớp UI NCC
         // Luôn tải dữ liệu gốc từ DB
         danhSachNCC = nhaCungCapDAO.getAllNhaCungCap(); 
         reloadTableData(danhSachNCC);
+        
+        // Load ComboBoxes (đã sửa để xử lý SQLException)
         loadDistinctDataToComboBoxes();
     }
 
@@ -145,8 +144,9 @@ public class NCC extends JPanel { // Lớp UI NCC
             String trangThaiText = ncc.isTrangThai() ? "Đang Hợp Tác" : "Ngừng Hợp Tác";
             
             // Lấy Tên Giống và chuẩn hóa
-            String giongDisplay = (ncc.getTenGiong() != null && !ncc.getTenGiong().trim().isEmpty()) 
-                                 ? ncc.getTenGiong().trim() 
+            // ⭐ ĐÃ SỬA LỖI: Thay thế getTenGiong() bằng getGiongCungCap()
+            String giongDisplay = (ncc.getGiongCungCap() != null && !ncc.getGiongCungCap().trim().isEmpty()) 
+                                 ? ncc.getGiongCungCap().trim() 
                                  : "N/A"; 
                                  
             Object[] row = new Object[]{
@@ -229,7 +229,7 @@ public class NCC extends JPanel { // Lớp UI NCC
             // 1. LỌC THEO ĐỊA CHỈ
             if (isFilterSelected(diaChiFilter, "Địa chỉ")) {
                 final String filter = diaChiFilter.trim();
-                   filteredList = filteredList.stream()
+                     filteredList = filteredList.stream()
                                .filter(ncc -> ncc.getDiaChi() != null && ncc.getDiaChi().trim().equalsIgnoreCase(filter))
                                .collect(Collectors.toList());
             }
@@ -237,16 +237,17 @@ public class NCC extends JPanel { // Lớp UI NCC
             // 2. LỌC THEO GIỐNG CUNG CẤP
             if (isFilterSelected(giongFilter, "Giống")) {
                 final String filter = giongFilter.trim();
-                   filteredList = filteredList.stream()
+                     filteredList = filteredList.stream()
                                .filter(ncc -> {
-                                   String tenGiong = ncc.getTenGiong() != null ? ncc.getTenGiong().trim() : "";
-                                   
-                                   if (filter.equals("Không rõ")) {
-                                       // Kiểm tra Giống rỗng, null, hoặc N/A
-                                       return tenGiong.isEmpty() || tenGiong.equalsIgnoreCase("N/A");
-                                   }
-                                   
-                                   return tenGiong.equalsIgnoreCase(filter);
+                                    // ⭐ ĐÃ SỬA LỖI: Thay thế getTenGiong() bằng getGiongCungCap()
+                                    String tenGiong = ncc.getGiongCungCap() != null ? ncc.getGiongCungCap().trim() : "";
+                                    
+                                    if (filter.equals("Không rõ")) {
+                                        // Kiểm tra Giống rỗng, null, hoặc N/A
+                                        return tenGiong.isEmpty() || tenGiong.equalsIgnoreCase("N/A");
+                                    }
+                                    
+                                    return tenGiong.equalsIgnoreCase(filter);
                                })
                                .collect(Collectors.toList());
             }
@@ -255,8 +256,8 @@ public class NCC extends JPanel { // Lớp UI NCC
             if (isFilterSelected(statusFilter, "Trạng thái")) {
                 boolean targetStatus = statusFilter.equals("Đang Hợp Tác");
                 filteredList = filteredList.stream()
-                           .filter(ncc -> ncc.isTrangThai() == targetStatus)
-                           .collect(Collectors.toList());
+                               .filter(ncc -> ncc.isTrangThai() == targetStatus)
+                               .collect(Collectors.toList());
             }
 
             this.danhSachNCC = filteredList; // Cập nhật danh sách đang hiển thị
@@ -283,22 +284,25 @@ public class NCC extends JPanel { // Lớp UI NCC
 
     /**
      * Tải các giá trị Địa chỉ và Giống duy nhất vào ComboBox.
+     * Đã thêm try-catch để xử lý SQLException từ DAO.
      */
     private void loadDistinctDataToComboBoxes() {
         try {
+            // ⭐ ĐOẠN CODE BỊ LỖI ĐÃ ĐƯỢC BỌC TRONG TRY-CATCH
             List<String> diaChi = nhaCungCapDAO.getDistinctDiaChi();
-            List<String> giong = nhaCungCapDAO.getDistinctTenGiong(); 
-
+            List<String> giong = nhaCungCapDAO.getDistinctTenGiong();
+            
             // Địa chỉ
             updateComboBox(cbDiaChi, "Địa chỉ", diaChi);
-            
             // Giống
             updateComboBox(cbGiong, "Giống", giong);
             // Thêm "Không rõ" cho Giống
-            ((DefaultComboBoxModel<String>) cbGiong.getModel()).addElement("Không rõ"); 
-
+            ((DefaultComboBoxModel<String>) cbGiong.getModel()).addElement("Không rõ");
+            
         } catch (SQLException e) {
-             System.err.println("Lỗi tải dữ liệu ComboBox: " + e.getMessage());
+            System.err.println("Lỗi DB khi tải dữ liệu phân biệt cho ComboBox: " + e.getMessage());
+            // Hiển thị thông báo lỗi cho người dùng (tùy chọn)
+            JOptionPane.showMessageDialog(this, "Lỗi tải dữ liệu lọc: " + e.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
         }
     }
     
@@ -675,8 +679,8 @@ class ButtonEditorNCC extends DefaultCellEditor {
                 }
             } else {
                  JOptionPane.showMessageDialog(dialogParent,
-                                     "Lỗi: Không tìm thấy dữ liệu Nhà Cung Cấp chi tiết cho mã: " + maNCC,
-                                     "Lỗi Dữ Liệu", JOptionPane.ERROR_MESSAGE);
+                                         "Lỗi: Không tìm thấy dữ liệu Nhà Cung Cấp chi tiết cho mã: " + maNCC,
+                                         "Lỗi Dữ Liệu", JOptionPane.ERROR_MESSAGE);
             }
         }
         isPushed = false;

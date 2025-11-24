@@ -12,7 +12,7 @@ public class QuanLyThuCungDAO {
     // Thông tin kết nối SQL của bạn
     private static final String URL = "jdbc:sqlserver://localhost:1433;databaseName=BTL;encrypt=false;trustServerCertificate=true";
     private static final String USER = "sa";
-    private static final String PASSWORD = "123456";
+    private static final String PASSWORD = "123";
     private static final String TABLE_NAME = "dbo.QuanLiThuCung";
 
     // Cần dùng để lấy thông tin Giống VÀ TÊN NCC
@@ -73,7 +73,8 @@ public class QuanLyThuCungDAO {
                 String maNhaCungCap = rs.getString("MaNCC");
                 
                 // ⭐️ FIX LỖI HIỂN THỊ: Lấy Tên Giống VÀ Tên Nhà Cung Cấp
-                String giong = nccDAO.getGiongByMa(maNhaCungCap);
+                // Lưu ý: Phương thức getGiongByMa trong NhaCungCapDAO cũng cần dùng tên cột 'GiongCungCap'
+                String giong = nccDAO.getGiongByMa(maNhaCungCap); 
                 String tenNhaCungCap = nccDAO.getTenByMa(maNhaCungCap); 
                 
                 int tinhTrangBit = rs.getInt("TinhTrang");
@@ -113,6 +114,36 @@ public class QuanLyThuCungDAO {
         }
         return null;
     }
+    
+    // ⭐ ĐÃ SỬA: Lấy danh sách Giống (Species) phân biệt bằng cách truy vấn
+    // ⭐ trực tiếp vào bảng QuanLiNhaCungCap, dùng cột GiongCungCap
+    /**
+     * Lấy danh sách các Giống (Species) phân biệt hiện có trong CSDL.
+     * Truy vấn trực tiếp vào bảng dbo.QuanLiNhaCungCap, dùng cột GiongCungCap.
+     * @return List<String> danh sách các giống thú cưng.
+     * @throws SQLException nếu có lỗi truy vấn DB.
+     */
+    public List<String> getDistinctSpecies() throws SQLException {
+        List<String> speciesList = new ArrayList<>();
+        
+        // ⭐ ĐÃ SỬA: Dùng tên cột chính xác là GiongCungCap
+        String sql = "SELECT DISTINCT GiongCungCap FROM dbo.QuanLiNhaCungCap " 
+                   + "WHERE GiongCungCap IS NOT NULL "
+                   + "ORDER BY GiongCungCap ASC";
+
+        try (Connection conn = getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                speciesList.add(rs.getString("GiongCungCap")); // Lấy dữ liệu từ cột GiongCungCap
+            }
+        } catch (SQLException e) {
+            System.err.println("Lỗi SQL khi lấy danh sách giống (Kiểm tra cột 'GiongCungCap' trong QuanLiNhaCungCap): " + e.getMessage());
+            throw e;
+        }
+        return speciesList;
+    }
 
     public List<QuanLyPET> filterAndSearchPets(String keyword, String species, String status, String priceRange) {
         List<QuanLyPET> filteredList = new ArrayList<>();
@@ -133,7 +164,9 @@ public class QuanLyThuCungDAO {
 
             // 2. Lọc theo Giống (Species)
             if (matches && species != null) {
-                if (!species.equalsIgnoreCase("Tất cả") && !pet.getGiong().equalsIgnoreCase(species)) {
+                // Giả sử UI dùng 'Giống' hoặc 'Tất cả' làm giá trị mặc định,
+                // và bạn đã chỉnh lại UI để dùng 'Giống'
+                if (!species.equalsIgnoreCase("Giống") && !species.equalsIgnoreCase("Tất cả") && !pet.getGiong().equalsIgnoreCase(species)) {
                     matches = false;
                 }
             }
@@ -223,8 +256,8 @@ public class QuanLyThuCungDAO {
         }
 
         String sql = "INSERT INTO " + TABLE_NAME +
-                    " (MaPet, TenThuCung, Tuoi, MaNCC, GiaBan, TinhTrang) " +
-                    " VALUES (?, ?, ?, ?, ?, ?)"; 
+                        " (MaPet, TenThuCung, Tuoi, MaNCC, GiaBan, TinhTrang) " +
+                        " VALUES (?, ?, ?, ?, ?, ?)"; 
 
         try (Connection con = getConnection();
                 PreparedStatement pstmt = con.prepareStatement(sql)) {
@@ -243,10 +276,8 @@ public class QuanLyThuCungDAO {
             int rowsAffected = pstmt.executeUpdate();
 
             if (rowsAffected > 0) {
-                // ⭐️ ĐÃ SỬA: Loại bỏ việc gọi nccDAO.get...() vì Giống và TenNCC
-                // đã được set trong đối tượng 'pet' từ ThemThuCungDialog.
-                
-                petList.add(pet); // Thêm vào danh sách trong bộ nhớ (đã có đủ thông tin)
+                // Thêm vào danh sách trong bộ nhớ (đã có đủ thông tin Giống và TenNCC)
+                petList.add(pet); 
                 return true;
             }
             return false;
@@ -285,8 +316,8 @@ public class QuanLyThuCungDAO {
 
     public boolean updatePet(QuanLyPET pet) throws SQLException {
         String sql = "UPDATE " + TABLE_NAME + " SET " +
-                    "TenThuCung = ?, Tuoi = ?, MaNCC = ?, GiaBan = ?, TinhTrang = ? " +
-                    "WHERE MaPet = ?"; 
+                        "TenThuCung = ?, Tuoi = ?, MaNCC = ?, GiaBan = ?, TinhTrang = ? " +
+                        "WHERE MaPet = ?"; 
 
         try (Connection con = getConnection();
                 PreparedStatement pstmt = con.prepareStatement(sql)) {
@@ -305,11 +336,12 @@ public class QuanLyThuCungDAO {
             int rowsAffected = pstmt.executeUpdate();
 
             if (rowsAffected > 0) {
-                // ⭐️ Cập nhật đối tượng trong danh sách bộ nhớ (bao gồm cả TÊN NCC)
-                // GIỮ NGUYÊN LOGIC CẬP NHẬT Ở ĐÂY LÀ ĐÚNG (khi sửa có thể thay đổi MaNCC)
+                // Cập nhật các thông tin liên quan (Giống và Tên NCC) từ DAO phụ
+                // Lưu ý: Phương thức getGiongByMa trong NhaCungCapDAO cũng cần dùng tên cột 'GiongCungCap'
                 pet.setGiong(nccDAO.getGiongByMa(pet.getMaNhaCungCap()));
                 pet.setTenNhaCungCap(nccDAO.getTenByMa(pet.getMaNhaCungCap()));
 
+                // Cập nhật đối tượng trong danh sách bộ nhớ
                 for (int j = 0; j < petList.size(); j++) {
                     if (petList.get(j).getMaPet().equalsIgnoreCase(pet.getMaPet())) {
                         petList.set(j, pet);

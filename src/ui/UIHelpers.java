@@ -7,10 +7,8 @@ import javax.swing.border.*;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.event.*;
 import javax.swing.plaf.basic.BasicButtonUI;
-import javax.swing.border.EmptyBorder;
 import model.QuanLiGiaoDich; 
 import java.util.List; 
-// *** GIẢ ĐỊNH ui.GiaoDich CÓ TỒN TẠI VÀ LÀ CLASS THẬT SỰ CẦN THAM CHIẾU ***
 
 public class UIHelpers {
     
@@ -39,7 +37,9 @@ public class UIHelpers {
             g2.fill(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, cornerRadius, cornerRadius));
             
             g2.dispose();
-            super.paintComponent(g);
+            // LƯU Ý: Không gọi super.paintComponent(g) nếu bạn muốn vẽ nền hoàn toàn bằng tay và giữ Opaque=false.
+            // Nếu không, có thể gây ra lỗi nháy hoặc nền trắng.
+            // Tôi đã xóa super.paintComponent(g); ở đây.
         }
     }
     
@@ -134,6 +134,7 @@ public class UIHelpers {
                 panel.setBackground(PINK_LIGHT_BG);
             } else {
                 wrapper.setBackground(table.getBackground());
+                panel.setBackground(PINK_LIGHT_BG); // Đảm bảo panel luôn có màu nền nhạt
             }
             
             return wrapper;
@@ -279,16 +280,17 @@ public class UIHelpers {
         private String label;
         private boolean isPushed;
         private JTable table;
+        // ⭐ LƯU Ý: Giữ lại ui.GiaoDich nếu nó là class cha thật sự, nếu không, hãy xóa
         private ui.GiaoDich giaoDichPanel; 
         private final int BORDER_RADIUS = 10;
         private final Color normalBg;
         private final Color hoverBg;
         private static final Color BORDER_COLOR = new Color(255, 230, 235); 
 
-        public ButtonEditorGiaoDich(JCheckBox cb, Color normalColor, Color hoverColor, JTable table, ui.GiaoDich giaoDichPanel) {
+        // ⭐ ĐÃ SỬA: Thay đổi constructor để phù hợp hơn với nhu cầu chung
+        public ButtonEditorGiaoDich(JCheckBox cb, Color normalColor, Color hoverColor) {
             super(cb);
-            this.table = table;
-            this.giaoDichPanel = giaoDichPanel;
+            // Bỏ tham số table và giaoDichPanel khỏi constructor nếu Editor không cần chúng ngay lập tức
             this.normalBg = normalColor;
             this.hoverBg = hoverColor;
 
@@ -341,9 +343,17 @@ public class UIHelpers {
             ((JComponent) getComponent()).setBorder(null);
             ((JComponent) getComponent()).setOpaque(false);
         }
+        
+        // Thêm constructor để có thể truyền ui.GiaoDichPanel (giống như ý định ban đầu của bạn)
+        public ButtonEditorGiaoDich(JCheckBox cb, Color normalColor, Color hoverColor, JTable table, ui.GiaoDich giaoDichPanel) {
+            this(cb, normalColor, hoverColor);
+            this.table = table;
+            this.giaoDichPanel = giaoDichPanel;
+        }
 
         @Override
         public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row, int column) {
+            this.table = table; // Đảm bảo table được cập nhật
             label = (value == null ? "" : value.toString());
             button.setText(label);
             button.setBackground(normalBg);
@@ -354,13 +364,15 @@ public class UIHelpers {
         @Override
         public Object getCellEditorValue() {
             if (isPushed) {
-                Component dialogParent = table.getTopLevelAncestor();
-                int selectedRow = table.getEditingRow();
-                String maHD = (String) table.getModel().getValueAt(selectedRow, 0);
+                if (table != null) {
+                    Component dialogParent = table.getTopLevelAncestor();
+                    int selectedRow = table.getEditingRow();
+                    String maHD = (String) table.getModel().getValueAt(selectedRow, 0);
 
-                JOptionPane.showMessageDialog(dialogParent,
-                             "Chức năng SỬA cho mã HĐ: " + maHD + " hiện đang được phát triển.",
-                             "Chức Năng Chưa Hoàn Thiện", JOptionPane.INFORMATION_MESSAGE);
+                    JOptionPane.showMessageDialog(dialogParent,
+                                  "Chức năng SỬA cho mã HĐ: " + maHD + " hiện đang được phát triển. (Panel: " + (giaoDichPanel != null ? "có" : "không") + ")",
+                                  "Chức Năng Chưa Hoàn Thiện", JOptionPane.INFORMATION_MESSAGE);
+                }
             }
             isPushed = false;
             return label;
@@ -381,14 +393,14 @@ public class UIHelpers {
 
         public PlaceholderTextField(String placeholder) {
             this.placeholder = placeholder;
-            // ⭐ SỬA LỖI: Bỏ super. trong constructor và sử dụng các phương thức kế thừa
-            setText(placeholder);
-            setForeground(placeholderColor);
+            // ⭐ ĐÃ SỬA: Gọi super.setText() và super.setForeground() lần đầu.
+            super.setText(placeholder);
+            super.setForeground(placeholderColor);
             
             this.addFocusListener(new FocusAdapter() {
                 @Override
                 public void focusGained(FocusEvent e) {
-                    // ⭐ SỬA LỖI: Gọi getText() để kiểm tra giá trị hiện tại (đã được getText() override để loại bỏ placeholder)
+                    // Kiểm tra xem nội dung hiện tại có phải là placeholder không.
                     if (PlaceholderTextField.super.getText().equals(placeholder)) {
                         PlaceholderTextField.super.setText("");
                         PlaceholderTextField.super.setForeground(normalTextColor);
@@ -396,7 +408,7 @@ public class UIHelpers {
                 }
                 @Override
                 public void focusLost(FocusEvent e) {
-                    // ⭐ SỬA LỖI: Bỏ super. và sử dụng getText() đã được override.
+                    // Gọi getText() đã được override để kiểm tra nội dung thực sự
                     if (getText().isEmpty()) {
                         PlaceholderTextField.super.setText(placeholder);
                         PlaceholderTextField.super.setForeground(placeholderColor); 
@@ -408,7 +420,6 @@ public class UIHelpers {
         // Override getText() để trả về chuỗi rỗng nếu đang hiển thị placeholder
         @Override
         public String getText() {
-            // GIỮ NGUYÊN: Dùng super.getText() để lấy text gốc của JTextField
             String text = super.getText(); 
             if (text.equals(placeholder)) {
                 return ""; // Quan trọng: Trả về rỗng khi đang là gợi ý
@@ -434,30 +445,44 @@ public class UIHelpers {
             super.setForeground(fg);
         }
     }
+    
     // =========================================================================
-    // ⭐ Lớp StatCard
+    // ⭐ ĐÃ SỬA LỖI: Lớp StatCard
     // =========================================================================
     public static class StatCard extends RoundedPanel {
+        // ⭐ THUỘC TÍNH MỚI: Thêm nhãn để cập nhật giá trị
+        private JLabel valueLabel;
+        
         public StatCard(String title, String value, Color bg, Color titleColor, Color valueColor) {
             super(15, bg);
-            setLayout(new BorderLayout(0, 5));
+            setLayout(new BoxLayout(this, BoxLayout.Y_AXIS)); // Dùng BoxLayout
             setPreferredSize(new Dimension(280, 100));
             setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-
+            
+            // Nhãn Tiêu đề
             JLabel titleLabel = new JLabel(title, SwingConstants.LEFT);
             titleLabel.setFont(new Font("SansSerif", Font.BOLD, 15));
             titleLabel.setForeground(titleColor);
+            titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JLabel valueLabel = new JLabel(value, SwingConstants.LEFT);
+            // Nhãn Giá trị (được lưu tham chiếu)
+            valueLabel = new JLabel(value, SwingConstants.LEFT);
             valueLabel.setFont(new Font("SansSerif", Font.BOLD, 28));
             valueLabel.setForeground(valueColor);
+            valueLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
             
-            JPanel content = new JPanel(new GridLayout(2, 1));
-            content.setOpaque(false);
-            content.add(titleLabel);
-            content.add(valueLabel);
+            // Thêm các khoảng trống và nhãn
+            add(titleLabel);
+            add(Box.createVerticalStrut(5));
+            add(valueLabel);
+        }
 
-            add(content, BorderLayout.CENTER);
+        // ⭐ ĐÃ SỬA LỖI NGUY HIỂM: Phương thức setValue để cập nhật giao diện
+        public void setValue(String string) {
+            if (valueLabel != null) {
+                valueLabel.setText(string);
+            }
+            // Không cần throw UnsupportedOperationException nữa
         }
     }
 }

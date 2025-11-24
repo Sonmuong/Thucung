@@ -9,8 +9,10 @@ import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.table.*;
 import java.text.NumberFormat;
+import java.sql.SQLException; // Cần import để xử lý ngoại lệ từ DAO
 import java.util.List;
 import java.util.Locale;
+import java.util.ArrayList; // Cần import để thao tác với List
 
 // Import tất cả các lớp UI tùy chỉnh từ UIHelpers
 import ui.UIHelpers.RoundedButton;
@@ -19,7 +21,7 @@ import ui.UIHelpers.RoundedBorder;
 import ui.UIHelpers.StatusRenderer;
 import ui.UIHelpers.ButtonRenderer;
 import ui.ThemThuCungDialog;
-import ui.SuaThuCungDialog; // Đã Import
+import ui.SuaThuCungDialog; 
 
 public class QuanLyThuCung extends JPanel { // Tên lớp UI
 
@@ -167,8 +169,29 @@ public class QuanLyThuCung extends JPanel { // Tên lớp UI
         // XỬ LÝ SỰ KIỆN CHO NÚT THÊM
         addBtn.addActionListener(e -> handleAddPet());
 
+        // ⭐ ĐIỂM SỬA ĐỔI CHÍNH: LỌC DANH SÁCH GIỐNG TỪ DAO ⭐
+        String[] speciesArray;
+        try {
+            // 1. Lấy danh sách giống từ DAO (đã sửa đổi trong file DAO trước đó)
+            List<String> distinctSpecies = petDAO.getDistinctSpecies();
+            
+            // 2. Chuẩn bị mảng dữ liệu cho ComboBox: Thêm giá trị mặc định đầu tiên
+            List<String> cbItems = new ArrayList<>();
+            cbItems.add("Giống"); // Giá trị mặc định
+            cbItems.addAll(distinctSpecies);
+
+            // 3. Chuyển List thành Array
+            speciesArray = cbItems.toArray(new String[0]);
+            
+        } catch (SQLException e) {
+            System.err.println("Lỗi tải danh sách giống từ CSDL: " + e.getMessage());
+            // Dùng danh sách mặc định nếu có lỗi kết nối hoặc truy vấn
+            speciesArray = new String[]{"Giống","Lỗi tải dữ liệu"};
+        }
+
         // Filter Combobox (Theo ảnh mẫu)
-        cbSpecies = createRoundedComboBox(new String[]{"Giống","Mèo","Chó","Chuột","Thỏ"}, 10, 170, 50);
+        // DÙNG speciesArray VỪA KHỞI TẠO
+        cbSpecies = createRoundedComboBox(speciesArray, 10, 170, 50);
         cbStatus = createRoundedComboBox(new String[]{"Tình trạng","Đã bán","Chưa bán"}, 10, 170, 50);
         cbPrice = createRoundedComboBox(new String[]{"Giá bán (VND)",">= 5.000.000","<= 5.000.000"}, 10, 170, 50);
 
@@ -320,6 +343,7 @@ public class QuanLyThuCung extends JPanel { // Tên lớp UI
         }
 
         // 2. Lấy giá trị từ ComboBox (tiêu chí LỌC)
+        // Đã sửa lỗi logic: Lấy item nếu index > 0 (tức là không phải "Giống", "Tình trạng", "Giá bán")
         String species = cbSpecies.getSelectedIndex() > 0 ? (String) cbSpecies.getSelectedItem() : null;
         String status = cbStatus.getSelectedIndex() > 0 ? (String) cbStatus.getSelectedItem() : null;
         String priceRange = cbPrice.getSelectedIndex() > 0 ? (String) cbPrice.getSelectedItem() : null;
@@ -390,12 +414,11 @@ public class QuanLyThuCung extends JPanel { // Tên lớp UI
         if (pet != null) {
             JFrame parentFrame = getTopLevelFrame();
             
-            // THAY THẾ JOptionPane BẰNG VIỆC KHỞI TẠO VÀ HIỂN THỊ SuaThuCungDialog
+            // KHỞI TẠO VÀ HIỂN THỊ SuaThuCungDialog
             SuaThuCungDialog editPetDialog = new SuaThuCungDialog(parentFrame, this, maPet);
             editPetDialog.setVisible(true);
             
-            // Việc cập nhật bảng (loadDataToTable) sẽ được xử lý trong SuaThuCungDialog 
-            // sau khi Lưu hoặc Xóa thành công, nhưng giữ lại ở đây để đề phòng hoặc khi dialog đóng.
+            // Giữ lại việc cập nhật bảng phòng trường hợp dialog đóng mà không tự cập nhật
             loadDataToTable(petDAO.getAllPets()); 
             refreshTable(); 
         } else {

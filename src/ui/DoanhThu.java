@@ -14,12 +14,14 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.sql.SQLException;
-// =========================================================================
-// ⭐ ĐÃ THÊM: Import UIHelpers để sử dụng các thành phần tùy chỉnh
-// =========================================================================
+
 import ui.UIHelpers; 
 
-public class DoanhThu extends JPanel { 
+interface GiaoDichActionListener {
+    void onDelete(String maHD);
+}
+
+public class DoanhThu extends JPanel implements GiaoDichActionListener { 
     
     // --- Thuộc tính DAO và UI ---
     private QuanLiGiaoDichDAO giaoDichDAO; 
@@ -29,11 +31,14 @@ public class DoanhThu extends JPanel {
     private final Color bg = new Color(250, 241, 245);
     private final Color statCardBg = new Color(255, 230, 235);
     
-    // Đã thay đổi kiểu dữ liệu thành JTextField để dễ dàng thao tác với text
     private JTextField dateField1; 
     private JTextField dateField2; 
     private DefaultTableModel tableModel; 
     
+    private UIHelpers.StatCard totalRevenueCard;
+    private UIHelpers.StatCard totalPetsSoldCard;
+    private UIHelpers.StatCard averageRevenueCard;
+
     public DoanhThu() {
         giaoDichDAO = new QuanLiGiaoDichDAO(); 
         
@@ -54,8 +59,15 @@ public class DoanhThu extends JPanel {
         super.add(center, BorderLayout.CENTER);
         
         // Tải dữ liệu ban đầu
+        loadInitialData();
+    }
+    
+    private void loadInitialData() {
         try {
             List<QuanLiGiaoDich> allGiaoDich = giaoDichDAO.getAllGiaoDich();
+            // Cập nhật thống kê ban đầu
+            updateStatCards(allGiaoDich); 
+            
             loadDataToTable(convertGiaoDichToTableData(allGiaoDich));
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Lỗi tải dữ liệu ban đầu: " + e.getMessage(), "Lỗi DB", JOptionPane.ERROR_MESSAGE);
@@ -80,7 +92,7 @@ public class DoanhThu extends JPanel {
     }
     
     private JButton createRoundedButton(String text, Color bg, Color fg, int w, int h) {
-        // ⭐ SỬA: Dùng UIHelpers.RoundedButton
+        // Dùng UIHelpers.RoundedButton
         JButton btn = new UIHelpers.RoundedButton(text, bg, fg); 
         btn.setPreferredSize(new Dimension(w, h));
         return btn;
@@ -100,12 +112,12 @@ public class DoanhThu extends JPanel {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.insets = new Insets(0, 10, 0, 10);
         
-        // ⭐ SỬA: Dùng createDateField()
+        // Dùng createDateField()
         dateField1 = createDateField("Ngày Bắt Đầu (dd/MM/yyyy)"); 
         gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 1.0; 
         filterPanel.add(dateField1, gbc);
         
-        // ⭐ SỬA: Dùng createDateField()
+        // Dùng createDateField()
         dateField2 = createDateField("Ngày Kết Thúc (dd/MM/yyyy)"); 
         gbc.gridx = 1; gbc.gridy = 0; gbc.weightx = 1.0;
         filterPanel.add(dateField2, gbc);
@@ -119,36 +131,31 @@ public class DoanhThu extends JPanel {
 
         filterPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, filterPanel.getPreferredSize().height));
         
-        // --- HÀNG 2: THẺ THỐNG KÊ (Dữ liệu mẫu) ---
+        // --- HÀNG 2: THẺ THỐNG KÊ ---
         JPanel statPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 15));
         statPanel.setOpaque(false);
         statPanel.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
 
-        // ⭐ SỬA: Dùng UIHelpers.StatCard
-        // Lưu ý: Tôi giả định StatCard của bạn cũng đã được chuyển vào UIHelpers.java
-        statPanel.add(new UIHelpers.StatCard("Tổng doanh thu", "---", statCardBg, pinkDark, pinkDark));
-        statPanel.add(new UIHelpers.StatCard("Tổng số thú bán ra", "---", statCardBg, pinkDark, pinkDark));
-        statPanel.add(new UIHelpers.StatCard("Trung bình / Hóa đơn", "---", statCardBg, pinkDark, pinkDark));
+        totalRevenueCard = new UIHelpers.StatCard("Tổng doanh thu", "---", statCardBg, pinkDark, pinkDark);
+        totalPetsSoldCard = new UIHelpers.StatCard("Tổng số thú bán ra", "---", statCardBg, pinkDark, pinkDark);
+        averageRevenueCard = new UIHelpers.StatCard("Trung bình / Hóa đơn", "---", statCardBg, pinkDark, pinkDark);
+        
+        statPanel.add(totalRevenueCard);
+        statPanel.add(totalPetsSoldCard);
+        statPanel.add(averageRevenueCard);
 
         container.add(filterPanel);
         container.add(statPanel);
         return container;
     }
 
-    /** * PHƯƠNG THỨC ĐƯỢC CẬP NHẬT: 
-     * - Sử dụng UIHelpers.PlaceholderTextField để thêm gợi ý.
-     * - Tăng chiều cao lên 48px.
-     */
     private JTextField createDateField(String placeholder) {
-        // ⭐ SỬA: Thay thế PlaceholderTextField bằng UIHelpers.PlaceholderTextField
         UIHelpers.PlaceholderTextField field = new UIHelpers.PlaceholderTextField(placeholder); 
         
-        // Tăng chiều cao (48px)
         field.setPreferredSize(new Dimension(150, 48)); 
         field.setFont(new Font("SansSerif", Font.PLAIN, 15));
         field.setHorizontalAlignment(SwingConstants.CENTER);
         field.setBackground(Color.WHITE);
-        // ⭐ SỬA: Dùng UIHelpers.RoundedBorder
         field.setBorder(new UIHelpers.RoundedBorder(18, new Color(230, 230, 230)));
         return field;
     }
@@ -182,14 +189,11 @@ public class DoanhThu extends JPanel {
         table.getColumnModel().getColumn(3).setCellRenderer(centerRenderer); 
 
         // Cột Thao tác
-        // ⭐ SỬA: Dùng UIHelpers.ButtonRenderer
         table.getColumnModel().getColumn(4).setCellRenderer(new UIHelpers.ButtonRenderer(pinkMain));
         
         JFrame parentFrame = getTopLevelFrame();
-        // ⭐ SỬA: Dùng UIHelpers.ButtonEditorGiaoDich (được tạo ra trong UIHelpers)
-        // Lưu ý: Cần truyền tham chiếu của DoanhThu (this) nếu editor cần tương tác với panel cha.
-        // Tuy nhiên, vì DoanhThuButtonEditor gốc không cần tham chiếu của DoanhThu, tôi dùng lại cấu trúc cũ.
-        table.getColumnModel().getColumn(4).setCellEditor(new DoanhThuButtonEditor(new JCheckBox(), parentFrame, pinkMain)); 
+        // ⭐ SỬA: Truyền 'this' (DoanhThu, là GiaoDichActionListener) vào ButtonEditor
+        table.getColumnModel().getColumn(4).setCellEditor(new DoanhThuButtonEditor(new JCheckBox(), parentFrame, pinkMain, this)); 
         table.getColumnModel().getColumn(4).setPreferredWidth(80);
 
         JScrollPane scroll = new JScrollPane(table);
@@ -214,6 +218,7 @@ public class DoanhThu extends JPanel {
 
         if (giaoDichList != null) {
             for (QuanLiGiaoDich gd : giaoDichList) {
+                // Kiểm tra null trước khi format
                 String ngayLapStr = gd.getNgayLap() != null ? gd.getNgayLap().format(QuanLiGiaoDichDAO.DATE_FORMATTER_VN) : "N/A";
                 
                 String tongTienStr = formatVND(gd.getTongTien());
@@ -223,7 +228,7 @@ public class DoanhThu extends JPanel {
                     ngayLapStr,
                     soThuBanRaDemo, 
                     tongTienStr,
-                    "Xem"
+                    "Xóa" // Hiện tại nút chỉ là nút Xóa
                 };
                 data.add(row);
             }
@@ -240,15 +245,41 @@ public class DoanhThu extends JPanel {
         }
     }
     
+    private void updateStatCards(List<QuanLiGiaoDich> giaoDichList) {
+        if (giaoDichList == null || giaoDichList.isEmpty()) {
+            totalRevenueCard.setValue("0 VND");
+            totalPetsSoldCard.setValue("0");
+            averageRevenueCard.setValue("0 VND");
+            return;
+        }
+
+        double totalRevenue = 0;
+        int totalPetsSold = 0;
+        int soHoaDon = giaoDichList.size();
+        
+        int soThuBanRaMoiHoaDon = 1; 
+
+        for (QuanLiGiaoDich gd : giaoDichList) {
+            totalRevenue += gd.getTongTien();
+            totalPetsSold += soThuBanRaMoiHoaDon; 
+        }
+
+        double averageRevenue = totalRevenue / soHoaDon;
+
+        // Cập nhật giao diện bằng các thuộc tính đã lưu
+        totalRevenueCard.setValue(formatVND(totalRevenue) + " VND");
+        totalPetsSoldCard.setValue(String.valueOf(totalPetsSold));
+        averageRevenueCard.setValue(formatVND(averageRevenue) + " VND");
+    }
+    
     private void handleFilter() {
         String startDate = dateField1.getText().trim();
         String endDate = dateField2.getText().trim();
         
-        // getText() của UIHelpers.PlaceholderTextField đã được sửa để trả về rỗng nếu là placeholder
-        // nên logic này đã hoạt động chính xác.
-
         try {
             List<QuanLiGiaoDich> filteredGiaoDichList = giaoDichDAO.filterGiaoDichByDateRange(startDate, endDate);
+            
+            updateStatCards(filteredGiaoDichList); 
             
             List<Object[]> dataForTable = convertGiaoDichToTableData(filteredGiaoDichList);
             loadDataToTable(dataForTable);
@@ -262,35 +293,73 @@ public class DoanhThu extends JPanel {
                             : "từ " + startDate + " đến " + endDate;
                             
             if (parentFrame != null) {
-                     JOptionPane.showMessageDialog(
-                        parentFrame, 
-                        "Đã lọc thành công. Tìm thấy " + count + " hóa đơn " + dateInfo + ".", 
-                        "Lọc Doanh Thu", 
-                        JOptionPane.INFORMATION_MESSAGE
-                    );
+                        JOptionPane.showMessageDialog(
+                            parentFrame, 
+                            "Đã lọc thành công. Tìm thấy " + count + " hóa đơn " + dateInfo + ".", 
+                            "Lọc Doanh Thu", 
+                            JOptionPane.INFORMATION_MESSAGE
+                        );
             }
             
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(getTopLevelFrame(), "Lỗi khi lọc dữ liệu: " + e.getMessage(), "Lỗi Cơ Sở Dữ Liệu", JOptionPane.ERROR_MESSAGE);
         }
     }
+    
+    // ⭐ 2. TRIỂN KHAI PHƯƠNG THỨC XÓA TỪ INTERFACE GiaoDichActionListener
+    @Override
+    public void onDelete(String maHD) {
+        // Hỏi xác nhận trước khi xóa
+        int confirm = JOptionPane.showConfirmDialog(
+            getTopLevelFrame(),
+            "Bạn có chắc chắn muốn xóa Hóa đơn " + maHD + "?\nHành động này không thể hoàn tác.",
+            "Xác nhận Xóa",
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.WARNING_MESSAGE
+        );
+        
+        if (confirm == JOptionPane.YES_OPTION) {
+            try {
+                // Gọi DAO để xóa
+                if (giaoDichDAO.deleteGiaoDich(maHD)) { 
+                    JOptionPane.showMessageDialog(getTopLevelFrame(), "Xóa hóa đơn " + maHD + " thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
+                    
+                    // Tải lại dữ liệu sau khi xóa
+                    handleFilter(); 
+                    
+                } else {
+                    JOptionPane.showMessageDialog(getTopLevelFrame(), "Xóa hóa đơn " + maHD + " thất bại (Không tìm thấy hoặc lỗi hệ thống).", "Lỗi Xóa", JOptionPane.ERROR_MESSAGE);
+                }
+            } catch (SQLException e) {
+                // Xử lý lỗi khóa ngoại hoặc lỗi DB khác
+                String errorMessage = "Lỗi Cơ Sở Dữ Liệu khi xóa: " + e.getMessage();
+                if (e.getMessage() != null && e.getMessage().contains("FOREIGN KEY")) {
+                    errorMessage = "Không thể xóa hóa đơn này vì có dữ liệu liên quan (ràng buộc khóa ngoại).";
+                }
+                JOptionPane.showMessageDialog(getTopLevelFrame(), errorMessage, "Lỗi DB", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
 }
 
-// =========================================================================
-// ⭐ ĐÃ GIỮ LẠI DoanhThuButtonEditor (Không chuyển sang UIHelpers để tránh lỗi tham chiếu)
-//    LƯU Ý: Nếu bạn muốn sử dụng lại lớp này ở nơi khác, hãy chuyển nó sang UIHelpers
-//    và đổi tên thành ButtonEditorDoanhThu chẳng hạn, và sửa lại tham chiếu ở trên.
-//    Hiện tại, tôi giữ lại đây vì nó là lớp cụ thể liên quan đến table của DoanhThu
-// =========================================================================
-
+// ⭐ 3. CLASS BUTTON EDITOR ĐÃ CẬP NHẬT
 class DoanhThuButtonEditor extends DefaultCellEditor {
-    protected JButton button; private String label; private boolean isPushed; private JFrame parent; private JTable table;
+    protected JButton button; 
+    private String label; 
+    private boolean isPushed; 
+    private JFrame parent; 
+    private JTable table;
+    // THÊM: Biến lưu tham chiếu đến listener
+    private GiaoDichActionListener listener; 
+    
     private static final Color BORDER_COLOR = new Color(255, 230, 235); 
     private static final int BORDER_RADIUS = 18; 
 
-    public DoanhThuButtonEditor(JCheckBox cb, JFrame parent, Color color){
+    // SỬA CONSTRUCTOR: Thêm GiaoDichActionListener listener
+    public DoanhThuButtonEditor(JCheckBox cb, JFrame parent, Color color, GiaoDichActionListener listener){
         super(cb); 
-        this.parent=parent; 
+        this.parent = parent; 
+        this.listener = listener; // Lưu tham chiếu listener
         
         button = new JButton() {
             @Override
@@ -329,9 +398,17 @@ class DoanhThuButtonEditor extends DefaultCellEditor {
     @Override
     public Object getCellEditorValue(){
         if(isPushed){
-            if (table != null && parent != null) {
+            if (table != null && listener != null) {
                 String maHD = (String) table.getModel().getValueAt(table.getEditingRow(), 0);
-                JOptionPane.showMessageDialog(parent,"Đã bấm nút '"+label+"' cho Hóa Đơn: "+maHD+". Mở form chi tiết hóa đơn (mô phỏng).","Thao tác",JOptionPane.INFORMATION_MESSAGE);
+                
+                // GỌI CALLBACK: Nếu nhãn là "Xóa", gọi phương thức onDelete
+                if (label.equals("Xóa")) {
+                    listener.onDelete(maHD);
+                } 
+                else {
+                    // Xử lý các nút khác (ví dụ: "Xem chi tiết")
+                    JOptionPane.showMessageDialog(parent,"Đã bấm nút '"+label+"' cho Hóa Đơn: "+maHD+". Mở form chi tiết hóa đơn (mô phỏng).","Thao tác",JOptionPane.INFORMATION_MESSAGE);
+                }
             }
         }
         isPushed=false; return label;
@@ -339,8 +416,3 @@ class DoanhThuButtonEditor extends DefaultCellEditor {
     @Override
     public boolean stopCellEditing(){isPushed=false; return super.stopCellEditing();}
 }
-
-// =========================================================================
-// ⭐ ĐÃ XÓA TOÀN BỘ CÁC LỚP BÊN DƯỚI (PlaceholderTextField, RoundedPanel, RoundedButton, 
-// RoundedBorder, StatCard, ButtonRenderer) VÌ CHÚNG ĐÃ ĐƯỢC CHUYỂN SANG UIHelpers.java
-// =========================================================================

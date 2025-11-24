@@ -8,23 +8,18 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class NhaCungCapDAO {
-    // Sử dụng public/protected để các DAO khác (như QuanLyThuCungDAO) có thể dùng chung thông tin
+    // ⭐ Tối ưu: Giữ lại các hằng số kết nối
     public static final String DB_URL = "jdbc:sqlserver://localhost:1433;databaseName=BTL;encrypt=false;trustServerCertificate=true";
     public static final String DB_USER = "sa";
-    public static final String DB_PASS = "123456";
+    public static final String DB_PASS = "123";
 
     private static final String TABLE_NAME = "QuanLiNhaCungCap"; 
     private static final String ALL_COLUMNS_SQL = 
-            "SELECT MaNCC, TenNCC, SoLuongCungCap, GiongCungCap, SoDienThoai, DiaChi, TrangThai FROM " + TABLE_NAME;
+             "SELECT MaNCC, TenNCC, SoLuongCungCap, GiongCungCap, SoDienThoai, DiaChi, TrangThai FROM " + TABLE_NAME;
 
     // --- KẾT NỐI CƠ SỞ DỮ LIỆU ---
     private Connection getConnection() throws SQLException {
-        try {
-            Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
-        } catch (ClassNotFoundException e) {
-            System.err.println("SQL Server Driver not found.");
-            throw new SQLException("SQL Server Driver not found.", e);
-        }
+        // Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver"); // Không cần thiết từ JDBC 4.0
         return DriverManager.getConnection(DB_URL, DB_USER, DB_PASS);
     }
 
@@ -35,45 +30,51 @@ public class NhaCungCapDAO {
         ncc.setMaNCC(rs.getString("MaNCC"));
         ncc.setTenNCC(rs.getString("TenNCC"));
         
-        // Xử lý cột SoLuongCungCap
+        // ⭐ ĐÃ SỬA LỖI: Xử lý SoLuongCungCap
         try {
-            ncc.setSoLuongCungCap(rs.getInt("SoLuongCungCap"));
+            int soLuong = rs.getInt("SoLuongCungCap");
+            if (rs.wasNull()) {
+                ncc.setSoLuongCungCap(0);
+            } else {
+                ncc.setSoLuongCungCap(soLuong);
+            }
         } catch (SQLException e) {
-             String soLuongStr = rs.getString("SoLuongCungCap");
-             try {
-                 if (soLuongStr != null) {
-                     ncc.setSoLuongCungCap(Integer.parseInt(soLuongStr.trim()));
-                 } else {
-                     ncc.setSoLuongCungCap(0);
-                 }
-             } catch (NumberFormatException ex) {
-                 Logger.getLogger(NhaCungCapDAO.class.getName()).log(Level.WARNING, "Lỗi chuyển đổi SoLuongCungCap: " + soLuongStr, ex);
-                 ncc.setSoLuongCungCap(0); 
-             }
+            // Trường hợp cột không phải kiểu số
+            try {
+                String soLuongStr = rs.getString("SoLuongCungCap");
+                if (soLuongStr != null && !soLuongStr.trim().isEmpty()) {
+                    ncc.setSoLuongCungCap(Integer.parseInt(soLuongStr.trim()));
+                } else {
+                    ncc.setSoLuongCungCap(0); 
+                }
+            } catch (NumberFormatException ex) {
+                Logger.getLogger(NhaCungCapDAO.class.getName()).log(Level.WARNING, "Lỗi chuyển đổi SoLuongCungCap: " + rs.getString("SoLuongCungCap"), ex);
+                ncc.setSoLuongCungCap(0);
+            }
         }
         
+        // ⭐ ĐÃ SỬA: Thay thế setTenGiong() bằng setGiongCungCap()
         String giong = rs.getString("GiongCungCap");
         ncc.setGiongCungCap(giong == null ? "Không rõ" : giong.trim());
         
         ncc.setSoDienThoai(rs.getString("SoDienThoai"));
         ncc.setDiaChi(rs.getString("DiaChi"));
-        ncc.setTrangThai(rs.getBoolean("TrangThai"));
         
-        ncc.setTenGiong(ncc.getGiongCungCap()); 
+        // ⭐ ĐÃ SỬA LỖI: Xử lý TrangThai
+        Object trangThaiObj = rs.getObject("TrangThai");
+        ncc.setTrangThai(trangThaiObj != null && rs.getBoolean("TrangThai"));
         
         return ncc;
     }
 
     // -----------------------------------------------------------------
-    // PHƯƠNG THỨC HỖ TRỢ CHO QuanLyThuCungDAO (QUAN TRỌNG NHẤT)
+    // PHƯƠNG THỨC HỖ TRỢ CHO QuanLyThuCungDAO 
     // -----------------------------------------------------------------
 
     /**
      * Lấy tên Nhà Cung Cấp (TenNCC) từ Mã Nhà Cung Cấp.
-     * @param maNhaCungCap Mã NCC cần tìm.
-     * @return Tên NCC, hoặc "Không xác định" nếu không tìm thấy/lỗi.
      */
-    public String getTenByMa(String maNhaCungCap) { // Đã sửa từ 'String' mặc định thành 'public String'
+    public String getTenByMa(String maNhaCungCap) {
         String tenNCC = "Không xác định";
         if (maNhaCungCap == null || maNhaCungCap.isEmpty()) return tenNCC;
 
@@ -92,14 +93,11 @@ public class NhaCungCapDAO {
         } catch (SQLException e) {
             Logger.getLogger(NhaCungCapDAO.class.getName()).log(Level.SEVERE, "Lỗi truy vấn TenNCC cho mã " + maNhaCungCap, e);
         }
-        // Trả về giá trị tenNCC, nếu null thì trả về một chuỗi mặc định
         return tenNCC != null ? tenNCC.trim() : "Không xác định";
     }
 
     /**
      * Lấy tên giống (GiongCungCap) từ Mã Nhà Cung Cấp.
-     * @param maNhaCungCap Mã NCC cần tìm.
-     * @return Giống thú cưng, hoặc "Không rõ giống" nếu không tìm thấy/lỗi.
      */
     public String getGiongByMa(String maNhaCungCap) {
         String giong = null;
@@ -124,14 +122,15 @@ public class NhaCungCapDAO {
     }
     
     // -----------------------------------------------------------------
-    // PHƯƠNG THỨC TRUY VẤN CƠ BẢN (Đã giữ lại)
+    // PHƯƠNG THỨC TRUY VẤN CƠ BẢN (getAll, getByMa, search)
     // -----------------------------------------------------------------
     
     public List<NhaCungCap> getAllNhaCungCap() throws SQLException {
         List<NhaCungCap> danhSach = new ArrayList<>();
+        String sql = ALL_COLUMNS_SQL;
         try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(ALL_COLUMNS_SQL)) {
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
             
             while (rs.next()) {
                 danhSach.add(extractNhaCungCapFromResultSet(rs));
@@ -179,35 +178,87 @@ public class NhaCungCapDAO {
         return danhSach;
     }
     
-    public List<String> getDistinctTenGiong() throws SQLException {
-        List<String> giongList = new ArrayList<>();
-        String sql = "SELECT DISTINCT GiongCungCap FROM " + TABLE_NAME + " WHERE GiongCungCap IS NOT NULL AND GiongCungCap != ''";
+    // -----------------------------------------------------------------
+    // ⭐ PHƯƠNG THỨC LẤY DỮ LIỆU DISTINCT 
+    // -----------------------------------------------------------------
+    
+    public List<String> getDistinctDiaChi() throws SQLException {
+        List<String> diaChiList = new ArrayList<>();
+        String sql = "SELECT DISTINCT DiaChi FROM " + TABLE_NAME + " WHERE DiaChi IS NOT NULL AND DiaChi != ''";
+        
         try (Connection conn = getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
             
             while (rs.next()) {
-                giongList.add(rs.getString("GiongCungCap").trim());
+                String diaChi = rs.getString("DiaChi");
+                if (diaChi != null) {
+                    diaChiList.add(diaChi.trim());
+                }
+            }
+        }
+        return diaChiList;
+    }
+
+    /**
+     * Lấy danh sách Giống (GiongCungCap) phân biệt từ CSDL
+     */
+    public List<String> getDistinctTenGiong() throws SQLException {
+        List<String> giongList = new ArrayList<>();
+        String sql = "SELECT DISTINCT GiongCungCap FROM " + TABLE_NAME + " WHERE GiongCungCap IS NOT NULL AND GiongCungCap != ''";
+        
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            
+            while (rs.next()) {
+                String giong = rs.getString("GiongCungCap");
+                if (giong != null) {
+                    giongList.add(giong.trim());
+                }
             }
         }
         return giongList;
     }
     
-    public List<String> getDistinctDiaChi() throws SQLException {
-        List<String> diaChiList = new ArrayList<>();
-        String sql = "SELECT DISTINCT DiaChi FROM " + TABLE_NAME + " WHERE DiaChi IS NOT NULL AND DiaChi != ''";
+    // -----------------------------------------------------------------
+    // ⭐ PHƯƠNG THỨC SINH MÃ 
+    // -----------------------------------------------------------------
+
+    /**
+     * Sinh mã NCC mới theo định dạng NCCxxx (ví dụ: NCC001, NCC010, NCC100)
+     */
+    public String generateNewMaNCC() throws SQLException {
+        String lastMa = "NCC000";
+        String sql = "SELECT TOP 1 MaNCC FROM " + TABLE_NAME + " ORDER BY MaNCC DESC";
+        
         try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
             
-            while (rs.next()) {
-                diaChiList.add(rs.getString("DiaChi").trim());
+            if (rs.next()) {
+                lastMa = rs.getString("MaNCC");
             }
         }
-        return diaChiList;
+        
+        // Tách số từ mã cuối cùng
+        int number = 0;
+        if (lastMa != null && lastMa.startsWith("NCC")) {
+            try {
+                number = Integer.parseInt(lastMa.substring(3));
+            } catch (NumberFormatException e) {
+                // Giữ nguyên số 0 nếu có lỗi format
+                number = 0;
+            }
+        }
+        
+        number++; // Tăng mã số lên 1
+        
+        // Format lại thành NCCxxx
+        return String.format("NCC%03d", number);
     }
-    
-    // --- PHƯƠNG THỨC THÊM DỮ LIỆU ---
+
+    // --- PHƯƠNG THỨC THÊM DỮ LIỆU (INSERT) ---
     
     public boolean themNhaCungCap(NhaCungCap ncc) throws SQLException {
         String sql = "INSERT INTO " + TABLE_NAME + " (MaNCC, TenNCC, SoLuongCungCap, GiongCungCap, SoDienThoai, DiaChi, TrangThai) VALUES (?, ?, ?, ?, ?, ?, ?)";
@@ -218,7 +269,8 @@ public class NhaCungCapDAO {
             ps.setString(1, ncc.getMaNCC()); 
             ps.setString(2, ncc.getTenNCC());
             ps.setInt(3, ncc.getSoLuongCungCap()); 
-            ps.setString(4, ncc.getGiongCungCap());
+            // ⭐ ĐÃ SỬA: Dùng getGiongCungCap()
+            ps.setString(4, ncc.getGiongCungCap()); 
             ps.setString(5, ncc.getSoDienThoai());
             ps.setString(6, ncc.getDiaChi());
             ps.setBoolean(7, ncc.isTrangThai());
@@ -227,7 +279,7 @@ public class NhaCungCapDAO {
             return n > 0;
 
         } catch (SQLException e) {
-            System.err.println("Lỗi SQL khi thêm Nhà Cung Cấp: " + e.getMessage());
+            Logger.getLogger(NhaCungCapDAO.class.getName()).log(Level.SEVERE, "Lỗi SQL khi thêm Nhà Cung Cấp: " + ncc.getMaNCC(), e);
             throw e; 
         }
     }
@@ -244,6 +296,7 @@ public class NhaCungCapDAO {
 
             ps.setString(1, ncc.getTenNCC());
             ps.setInt(2, ncc.getSoLuongCungCap());
+            // ⭐ ĐÃ SỬA: Dùng getGiongCungCap()
             ps.setString(3, ncc.getGiongCungCap());
             ps.setString(4, ncc.getSoDienThoai());
             ps.setString(5, ncc.getDiaChi());
@@ -254,7 +307,7 @@ public class NhaCungCapDAO {
             return n > 0;
 
         } catch (SQLException e) {
-            System.err.println("Lỗi SQL khi sửa Nhà Cung Cấp: " + e.getMessage());
+            Logger.getLogger(NhaCungCapDAO.class.getName()).log(Level.SEVERE, "Lỗi SQL khi sửa Nhà Cung Cấp: " + ncc.getMaNCC(), e);
             throw e;
         }
     }
@@ -273,46 +326,11 @@ public class NhaCungCapDAO {
             return n > 0;
 
         } catch (SQLException e) {
-            if (e.getMessage().contains("FOREIGN KEY")) {
-                throw new SQLException("Không thể xóa Nhà Cung Cấp " + maNCC + " vì đang có dữ liệu liên quan trong hệ thống.", e);
+            if (e.getMessage() != null && e.getMessage().contains("FOREIGN KEY")) {
+                throw new SQLException("Không thể xóa Nhà Cung Cấp " + maNCC + " vì đang có dữ liệu liên quan trong hệ thống (ràng buộc khóa ngoại).", e);
             }
-            System.err.println("Lỗi SQL khi xóa Nhà Cung Cấp: " + e.getMessage());
+            Logger.getLogger(NhaCungCapDAO.class.getName()).log(Level.SEVERE, "Lỗi SQL khi xóa Nhà Cung Cấp: " + maNCC, e);
             throw e;
         }
-    }
-
-    // --- PHƯƠNG THỨC HỖ TRỢ SINH MÃ ---
-    
-    public String getLatestMaNCC() throws SQLException {
-        String latestMa = null;
-        String sql = "SELECT TOP 1 MaNCC FROM " + TABLE_NAME + " ORDER BY MaNCC DESC";
-
-        try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-
-            if (rs.next()) {
-                latestMa = rs.getString("MaNCC");
-            }
-        }
-        return latestMa;
-    }
-
-    public String generateNewMaNCC() throws SQLException {
-        String latestMa = getLatestMaNCC();
-        int newNum = 1;
-        
-        if (latestMa != null && latestMa.toUpperCase().startsWith("NCC") && latestMa.length() > 3) {
-            try {
-                // Lấy phần số của mã (chỉ lấy 2 ký tự cuối, ví dụ: "15")
-                String numPart = latestMa.substring(latestMa.length() - 2); 
-                newNum = Integer.parseInt(numPart) + 1;
-            } catch (NumberFormatException e) {
-                Logger.getLogger(NhaCungCapDAO.class.getName()).log(Level.WARNING, "Lỗi phân tích cú pháp số từ Mã NCC: " + latestMa, e);
-                newNum = 1;
-            }
-        }
-        
-        return String.format("NCC%02d", newNum);
     }
 }

@@ -145,7 +145,7 @@ public class ThemThuCungDialog extends JDialog {
         
         // 5. Tên Nhà cung cấp (Tự động điền)
         gbc.gridx = 0; gbc.gridy = 2; gbc.gridwidth = 1; 
-        txtTenNCC = createRoundedTextField("Tên Nhà cung cấp (Tự điền)");
+        txtTenNCC = createRoundedTextField("Tên Nhà cung cấp");
         txtTenNCC.setEditable(false);
         txtTenNCC.setForeground(pinkDarkText);
         txtTenNCC.setBorder(new RoundedBorder(18, new Color(230, 230, 230)));
@@ -153,7 +153,7 @@ public class ThemThuCungDialog extends JDialog {
 
         // 6. Giống (Tự động điền)
         gbc.gridx = 1; gbc.gridy = 2; gbc.gridwidth = 1; 
-        txtGiong = createRoundedTextField("Giống (Tự động điền)");
+        txtGiong = createRoundedTextField("Giống");
         txtGiong.setEditable(false);
         txtGiong.setForeground(pinkDarkText);
         txtGiong.setBorder(new RoundedBorder(18, new Color(230, 230, 230))); 

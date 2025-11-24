@@ -15,7 +15,7 @@ public class QuanLiGiaoDichDAO {
     // --- CẤU HÌNH KẾT NỐI DB ---
     private static final String CONNECTION_URL = "jdbc:sqlserver://localhost:1433;databaseName=BTL;encrypt=true;trustServerCertificate=true;";
     private static final String DB_USER = "sa"; 
-    private static final String DB_PASS = "123456"; 
+    private static final String DB_PASS = "123"; 
     // --- END CẤU HÌNH ---
     
     private static final String TABLE_NAME = "dbo.QuanLiGiaoDich";
@@ -120,7 +120,7 @@ public class QuanLiGiaoDichDAO {
     }
     
     // ==================================================================================
-    // PHƯƠNG THỨC LỌC VÀ TẢI DỮ LIỆU
+    // PHƯƠNG THỨC LỌC VÀ TẢI DỮ LIỆU (Giữ nguyên)
     // ==================================================================================
 
     /**
@@ -203,7 +203,7 @@ public class QuanLiGiaoDichDAO {
     }
     
     // ==================================================================================
-    // CÁC PHƯƠNG THỨC KHÁC (Giữ nguyên)
+    // CÁC PHƯƠNG THỨC KHÁC (Đã Sửa & Giữ nguyên)
     // ==================================================================================
 
     public List<QuanLiGiaoDich> searchGiaoDich(String keyword) throws SQLException {
@@ -252,20 +252,40 @@ public class QuanLiGiaoDichDAO {
         
         return new ArrayList<>(distinctDates);
     }
+    
+    /**
+     * ⭐ PHƯƠNG THỨC MỚI: Xóa giao dịch (hóa đơn) theo Mã HĐ.
+     * @param maHD Mã hóa đơn cần xóa.
+     * @return true nếu xóa thành công, false nếu không tìm thấy hoặc lỗi.
+     */
+    public boolean deleteGiaoDich(String maHD) throws SQLException {
+        // Sử dụng DELETE FROM để xóa vĩnh viễn
+        String sql = "DELETE FROM " + TABLE_NAME + " WHERE MaHD = ?";
+
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            
+            ps.setString(1, maHD);
+            
+            // Trả về true nếu có ít nhất 1 hàng bị ảnh hưởng (tức là đã xóa)
+            return ps.executeUpdate() > 0;
+            
+        } catch (SQLException e) {
+            System.err.println("Lỗi SQL khi xóa hóa đơn MaHD=" + maHD + ": " + e.getMessage());
+            throw e;
+        }
+    }
 
     public GiaoDich getGiaoDichById(String maDonHang) {
         throw new UnsupportedOperationException("Not supported yet.");
     }
 
-    public boolean updateGiaoDich(GiaoDich giaoDichHienTai) {
-        throw new UnsupportedOperationException("Not supported yet.");
-    }
+    // ⭐ SỬA LỖI: Cập nhật lại các phương thức update và delete thừa
+    // public boolean updateGiaoDich(GiaoDich giaoDichHienTai) {
+    //     throw new UnsupportedOperationException("Not supported yet.");
+    // }
+    // public boolean updateGiaoDich(QuanLiGiaoDich giaoDichHienTai) {
+    //     throw new UnsupportedOperationException("Not supported yet.");
+    // }
 
-    public boolean deleteGiaoDich(String maDonHang) {
-        throw new UnsupportedOperationException("Not supported yet.");
-    }
-
-    public boolean updateGiaoDich(QuanLiGiaoDich giaoDichHienTai) {
-        throw new UnsupportedOperationException("Not supported yet.");
-    }
 }
